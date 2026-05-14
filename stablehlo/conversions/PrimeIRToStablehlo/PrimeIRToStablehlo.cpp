@@ -15,6 +15,7 @@ limitations under the License.
 
 #include "stablehlo/conversions/PrimeIRToStablehlo/PrimeIRToStablehlo.h"
 
+#include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/IR/PatternMatch.h"
 
 #include "prime_ir/Dialect/EllipticCurve/IR/EllipticCurveOps.h"
@@ -29,6 +30,20 @@ namespace {
 //===----------------------------------------------------------------------===//
 // Field → StableHLO conversion patterns
 //===----------------------------------------------------------------------===//
+
+/// field.cmp eq → stablehlo.compare EQ (only EQ; see ConvertFieldCompare).
+struct ConvertFieldCmpBack : public OpRewritePattern<prime_ir::field::CmpOp> {
+  using OpRewritePattern::OpRewritePattern;
+
+  LogicalResult matchAndRewrite(prime_ir::field::CmpOp op,
+                                PatternRewriter &rewriter) const override {
+    if (op.getPredicate() != arith::CmpIPredicate::eq)
+      return failure();
+    rewriter.replaceOpWithNewOp<CompareOp>(
+        op, op.getType(), op.getLhs(), op.getRhs(), ComparisonDirection::EQ);
+    return success();
+  }
+};
 
 /// field.add → stablehlo.add
 struct ConvertFieldAddBack : public OpRewritePattern<prime_ir::field::AddOp> {
@@ -238,10 +253,10 @@ struct ConvertECScalarMulBack
 void populatePrimeIRToStablehloPatterns(RewritePatternSet &patterns) {
   MLIRContext *ctx = patterns.getContext();
   // Field → StableHLO
-  patterns
-      .add<ConvertFieldAddBack, ConvertFieldSubBack, ConvertFieldMulBack,
-           ConvertFieldNegBack, ConvertFieldDoubleBack, ConvertFieldSquareBack,
-           ConvertFieldInverseBack, ConvertFieldConstantBack>(ctx);
+  patterns.add<ConvertFieldAddBack, ConvertFieldSubBack, ConvertFieldMulBack,
+               ConvertFieldNegBack, ConvertFieldDoubleBack,
+               ConvertFieldSquareBack, ConvertFieldInverseBack,
+               ConvertFieldCmpBack, ConvertFieldConstantBack>(ctx);
   // EC → StableHLO
   patterns.add<ConvertECAddBack, ConvertECSubBack, ConvertECNegBack,
                ConvertECDoubleBack, ConvertECScalarMulBack>(ctx);

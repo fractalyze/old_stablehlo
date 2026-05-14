@@ -15,6 +15,7 @@ limitations under the License.
 
 #include "stablehlo/conversions/StablehloToPrimeIR/StablehloToPrimeIR.h"
 
+#include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/IR/PatternMatch.h"
 
 #include "prime_ir/Dialect/EllipticCurve/IR/EllipticCurveOps.h"
@@ -119,6 +120,29 @@ struct ConvertFieldNeg : public OpRewritePattern<NegOp> {
   }
 };
 
+/// stablehlo.compare EQ (field) → field.cmp eq
+///
+/// Only the EQ predicate is lifted today — it's the predicate emitted by
+/// the runtime safe-inverse pattern's zero guard
+/// (`compare EQ → select → divide → select`) and is sufficient to unblock
+/// prime_ir's constant folding of that chain. Other predicates
+/// (NE/ULT/ULE/UGT/UGE — `field.cmp` supports all of them) can be lifted in
+/// a follow-up if a consumer needs them.
+struct ConvertFieldCompare : public OpRewritePattern<CompareOp> {
+  using OpRewritePattern::OpRewritePattern;
+
+  LogicalResult matchAndRewrite(CompareOp op,
+                                PatternRewriter &rewriter) const override {
+    if (!hasFieldElementType(op.getLhs()))
+      return failure();
+    if (op.getComparisonDirection() != ComparisonDirection::EQ)
+      return failure();
+    rewriter.replaceOpWithNewOp<prime_ir::field::CmpOp>(
+        op, op.getType(), arith::CmpIPredicate::eq, op.getLhs(), op.getRhs());
+    return success();
+  }
+};
+
 /// stablehlo.constant (field) → field.constant
 struct ConvertFieldConstant : public OpRewritePattern<ConstantOp> {
   using OpRewritePattern::OpRewritePattern;
@@ -213,8 +237,9 @@ struct ConvertECScalarMul : public OpRewritePattern<MulOp> {
 void populateStablehloToPrimeIRPatterns(RewritePatternSet &patterns) {
   MLIRContext *ctx = patterns.getContext();
   // Field patterns (default benefit = 1)
-  patterns.add<ConvertFieldAdd, ConvertFieldSub, ConvertFieldMul,
-               ConvertFieldDiv, ConvertFieldNeg, ConvertFieldConstant>(ctx);
+  patterns
+      .add<ConvertFieldAdd, ConvertFieldSub, ConvertFieldMul, ConvertFieldDiv,
+           ConvertFieldNeg, ConvertFieldCompare, ConvertFieldConstant>(ctx);
   // EC patterns (lower benefit = 0)
   patterns.add<ConvertECAdd, ConvertECSub, ConvertECNeg, ConvertECScalarMul>(
       ctx);
