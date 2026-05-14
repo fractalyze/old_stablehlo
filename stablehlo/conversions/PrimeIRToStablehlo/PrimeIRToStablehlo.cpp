@@ -31,6 +31,24 @@ namespace {
 // Field → StableHLO conversion patterns
 //===----------------------------------------------------------------------===//
 
+/// field.bitcast → stablehlo.bitcast_convert
+///
+/// Handles both directions (field ↔ integer / extension ↔ prime) since
+/// `field.bitcast` is symmetric and we don't want stray `field.bitcast`
+/// surviving the round-trip if someone introduces the reverse-direction op
+/// downstream.
+struct ConvertFieldBitcastBack
+    : public OpRewritePattern<prime_ir::field::BitcastOp> {
+  using OpRewritePattern::OpRewritePattern;
+
+  LogicalResult matchAndRewrite(prime_ir::field::BitcastOp op,
+                                PatternRewriter &rewriter) const override {
+    rewriter.replaceOpWithNewOp<BitcastConvertOp>(op, op.getType(),
+                                                  op.getInput());
+    return success();
+  }
+};
+
 /// field.cmp eq → stablehlo.compare EQ (only EQ; see ConvertFieldCompare).
 struct ConvertFieldCmpBack : public OpRewritePattern<prime_ir::field::CmpOp> {
   using OpRewritePattern::OpRewritePattern;
@@ -253,10 +271,11 @@ struct ConvertECScalarMulBack
 void populatePrimeIRToStablehloPatterns(RewritePatternSet &patterns) {
   MLIRContext *ctx = patterns.getContext();
   // Field → StableHLO
-  patterns.add<ConvertFieldAddBack, ConvertFieldSubBack, ConvertFieldMulBack,
-               ConvertFieldNegBack, ConvertFieldDoubleBack,
-               ConvertFieldSquareBack, ConvertFieldInverseBack,
-               ConvertFieldCmpBack, ConvertFieldConstantBack>(ctx);
+  patterns
+      .add<ConvertFieldAddBack, ConvertFieldSubBack, ConvertFieldMulBack,
+           ConvertFieldNegBack, ConvertFieldDoubleBack, ConvertFieldSquareBack,
+           ConvertFieldInverseBack, ConvertFieldCmpBack,
+           ConvertFieldBitcastBack, ConvertFieldConstantBack>(ctx);
   // EC → StableHLO
   patterns.add<ConvertECAddBack, ConvertECSubBack, ConvertECNegBack,
                ConvertECDoubleBack, ConvertECScalarMulBack>(ctx);

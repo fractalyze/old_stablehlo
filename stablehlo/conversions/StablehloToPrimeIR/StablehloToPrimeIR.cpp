@@ -120,6 +120,25 @@ struct ConvertFieldNeg : public OpRewritePattern<NegOp> {
   }
 };
 
+/// stablehlo.bitcast_convert (integer → field) → field.bitcast
+///
+/// Only the integer-to-field direction is lifted today — it's the direction
+/// downstream lowerings use to materialise Mont-encoded field constants
+/// from `stablehlo.constant` of the storage integer. The reverse
+/// (field → integer) doesn't appear from the lift path and is left alone.
+struct ConvertFieldBitcastConvert : public OpRewritePattern<BitcastConvertOp> {
+  using OpRewritePattern::OpRewritePattern;
+
+  LogicalResult matchAndRewrite(BitcastConvertOp op,
+                                PatternRewriter &rewriter) const override {
+    if (!hasFieldElementType(op.getResult()))
+      return failure();
+    rewriter.replaceOpWithNewOp<prime_ir::field::BitcastOp>(op, op.getType(),
+                                                            op.getOperand());
+    return success();
+  }
+};
+
 /// stablehlo.compare EQ (field) → field.cmp eq
 ///
 /// Only the EQ predicate is lifted today — it's the predicate emitted by
@@ -237,9 +256,9 @@ struct ConvertECScalarMul : public OpRewritePattern<MulOp> {
 void populateStablehloToPrimeIRPatterns(RewritePatternSet &patterns) {
   MLIRContext *ctx = patterns.getContext();
   // Field patterns (default benefit = 1)
-  patterns
-      .add<ConvertFieldAdd, ConvertFieldSub, ConvertFieldMul, ConvertFieldDiv,
-           ConvertFieldNeg, ConvertFieldCompare, ConvertFieldConstant>(ctx);
+  patterns.add<ConvertFieldAdd, ConvertFieldSub, ConvertFieldMul,
+               ConvertFieldDiv, ConvertFieldNeg, ConvertFieldCompare,
+               ConvertFieldBitcastConvert, ConvertFieldConstant>(ctx);
   // EC patterns (lower benefit = 0)
   patterns.add<ConvertECAdd, ConvertECSub, ConvertECNeg, ConvertECScalarMul>(
       ctx);
