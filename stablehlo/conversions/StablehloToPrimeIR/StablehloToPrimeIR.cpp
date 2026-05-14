@@ -138,19 +138,36 @@ struct ConvertFieldSelect : public OpRewritePattern<SelectOp> {
   }
 };
 
-/// stablehlo.bitcast_convert (integer → field) → field.bitcast
+/// stablehlo.bitcast_convert (integer → prime field) → field.bitcast
 ///
-/// Only the integer-to-field direction is lifted today — it's the direction
+/// Only the integer-to-PF direction is lifted today — it's the direction
 /// downstream lowerings use to materialise Mont-encoded field constants
 /// from `stablehlo.constant` of the storage integer. The reverse
-/// (field → integer) doesn't appear from the lift path and is left alone.
+/// (PF → integer) and the extension-field bitcasts (EF ↔ PF tensor
+/// reinterpret) take different shapes and aren't exercised by the current
+/// lift consumers, so we keep them on the stablehlo side instead of
+/// risking a malformed `field.bitcast` / `field.constant<!ef>`.
+///
+/// Fast path: when the input is a `stablehlo.constant`, emit
+/// `field.constant` directly instead of going through `field.bitcast`.
+/// `field.bitcast::fold` only handles type-identity and double-cast
+/// cancellation, so without this shortcut the integer-constant + bitcast
+/// pair would survive the round-trip un-folded, blocking constant
+/// propagation downstream (e.g. into `field.cmp` and `field.inverse`).
 struct ConvertFieldBitcastConvert : public OpRewritePattern<BitcastConvertOp> {
   using OpRewritePattern::OpRewritePattern;
 
   LogicalResult matchAndRewrite(BitcastConvertOp op,
                                 PatternRewriter &rewriter) const override {
-    if (!hasFieldElementType(op.getResult()))
+    if (!isa<IntegerType>(getElementTypeOrSelf(op.getOperand().getType())))
       return failure();
+    if (!isa<PrimeFieldType>(getElementTypeOrSelf(op.getResult().getType())))
+      return failure();
+    if (auto inputConst = op.getOperand().getDefiningOp<ConstantOp>()) {
+      rewriter.replaceOpWithNewOp<prime_ir::field::ConstantOp>(
+          op, op.getType(), inputConst.getValue());
+      return success();
+    }
     rewriter.replaceOpWithNewOp<prime_ir::field::BitcastOp>(op, op.getType(),
                                                             op.getOperand());
     return success();
