@@ -120,6 +120,24 @@ struct ConvertFieldNeg : public OpRewritePattern<NegOp> {
   }
 };
 
+/// stablehlo.select (i1, field, field) → arith.select
+///
+/// Reuses upstream `arith::SelectOp::fold` — when the predicate is a splat
+/// constant, the fold returns one of the operands without caring about the
+/// operand element type. Avoids introducing a `field.select` op.
+struct ConvertFieldSelect : public OpRewritePattern<SelectOp> {
+  using OpRewritePattern::OpRewritePattern;
+
+  LogicalResult matchAndRewrite(SelectOp op,
+                                PatternRewriter &rewriter) const override {
+    if (!hasFieldElementType(op.getOnTrue()))
+      return failure();
+    rewriter.replaceOpWithNewOp<arith::SelectOp>(
+        op, op.getPred(), op.getOnTrue(), op.getOnFalse());
+    return success();
+  }
+};
+
 /// stablehlo.bitcast_convert (integer → field) → field.bitcast
 ///
 /// Only the integer-to-field direction is lifted today — it's the direction
@@ -256,9 +274,10 @@ struct ConvertECScalarMul : public OpRewritePattern<MulOp> {
 void populateStablehloToPrimeIRPatterns(RewritePatternSet &patterns) {
   MLIRContext *ctx = patterns.getContext();
   // Field patterns (default benefit = 1)
-  patterns.add<ConvertFieldAdd, ConvertFieldSub, ConvertFieldMul,
-               ConvertFieldDiv, ConvertFieldNeg, ConvertFieldCompare,
-               ConvertFieldBitcastConvert, ConvertFieldConstant>(ctx);
+  patterns
+      .add<ConvertFieldAdd, ConvertFieldSub, ConvertFieldMul, ConvertFieldDiv,
+           ConvertFieldNeg, ConvertFieldCompare, ConvertFieldBitcastConvert,
+           ConvertFieldSelect, ConvertFieldConstant>(ctx);
   // EC patterns (lower benefit = 0)
   patterns.add<ConvertECAdd, ConvertECSub, ConvertECNeg, ConvertECScalarMul>(
       ctx);

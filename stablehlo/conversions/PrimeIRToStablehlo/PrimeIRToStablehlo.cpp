@@ -21,6 +21,7 @@ limitations under the License.
 #include "prime_ir/Dialect/EllipticCurve/IR/EllipticCurveOps.h"
 #include "prime_ir/Dialect/Field/IR/FieldOperation.h"
 #include "prime_ir/Dialect/Field/IR/FieldOps.h"
+#include "prime_ir/Dialect/Field/IR/FieldTypes.h"
 #include "stablehlo/dialect/StablehloOps.h"
 
 namespace mlir::stablehlo {
@@ -30,6 +31,28 @@ namespace {
 //===----------------------------------------------------------------------===//
 // Field → StableHLO conversion patterns
 //===----------------------------------------------------------------------===//
+
+/// arith.select (field-typed operands) → stablehlo.select
+///
+/// Symmetric with `StablehloToPrimeIR::ConvertFieldSelect` which lifts
+/// field-typed `stablehlo.select` to `arith.select` to reuse the upstream
+/// constant-predicate fold. Only matches arith.select with field-typed
+/// operands so hand-written `arith.select` on integer/float types
+/// (potentially produced by upstream lowerings) is left intact.
+struct ConvertFieldArithSelectBack : public OpRewritePattern<arith::SelectOp> {
+  using OpRewritePattern::OpRewritePattern;
+
+  LogicalResult matchAndRewrite(arith::SelectOp op,
+                                PatternRewriter &rewriter) const override {
+    if (!isa<prime_ir::field::FieldTypeInterface>(
+            getElementTypeOrSelf(op.getTrueValue().getType())))
+      return failure();
+    rewriter.replaceOpWithNewOp<SelectOp>(op, op.getType(), op.getCondition(),
+                                          op.getTrueValue(),
+                                          op.getFalseValue());
+    return success();
+  }
+};
 
 /// field.bitcast → stablehlo.bitcast_convert
 ///
@@ -271,11 +294,11 @@ struct ConvertECScalarMulBack
 void populatePrimeIRToStablehloPatterns(RewritePatternSet &patterns) {
   MLIRContext *ctx = patterns.getContext();
   // Field → StableHLO
-  patterns
-      .add<ConvertFieldAddBack, ConvertFieldSubBack, ConvertFieldMulBack,
-           ConvertFieldNegBack, ConvertFieldDoubleBack, ConvertFieldSquareBack,
-           ConvertFieldInverseBack, ConvertFieldCmpBack,
-           ConvertFieldBitcastBack, ConvertFieldConstantBack>(ctx);
+  patterns.add<ConvertFieldAddBack, ConvertFieldSubBack, ConvertFieldMulBack,
+               ConvertFieldNegBack, ConvertFieldDoubleBack,
+               ConvertFieldSquareBack, ConvertFieldInverseBack,
+               ConvertFieldCmpBack, ConvertFieldBitcastBack,
+               ConvertFieldArithSelectBack, ConvertFieldConstantBack>(ctx);
   // EC → StableHLO
   patterns.add<ConvertECAddBack, ConvertECSubBack, ConvertECNegBack,
                ConvertECDoubleBack, ConvertECScalarMulBack>(ctx);
