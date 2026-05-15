@@ -212,3 +212,138 @@ func.func @divide_broadcast_field_constant_ef(%arg0: tensor<4x!ef4>) -> tensor<4
   %2 = stablehlo.divide %1, %arg0 : tensor<4x!ef4>
   return %2 : tensor<4x!ef4>
 }
+
+// -----
+
+//===----------------------------------------------------------------------===//
+// safe-inverse pattern fold (compare + select + bitcast_convert)
+//===----------------------------------------------------------------------===//
+//
+// These mirror the runtime safe-inverse pattern that downstream lowerings
+// emit to guard `1/x` against `x == 0` in vectorized execution:
+//   bitcast_convert(int_const → field) + compare EQ + select + divide + select
+// — and prove that `stablehlo-canonicalize` collapses the whole thing to a
+// constant when the input is a compile-time-known field element.
+
+!pf7 = !field.pf<7:i32>
+
+// CHECK-LABEL: @fold_compare_eq_constants_pf
+func.func @fold_compare_eq_constants_pf() -> tensor<i1> {
+  %0 = "stablehlo.constant"() <{value = dense<5> : tensor<i32>}> : () -> tensor<!pf7>
+  %1 = "stablehlo.constant"() <{value = dense<5> : tensor<i32>}> : () -> tensor<!pf7>
+  %2 = stablehlo.compare EQ, %0, %1 : (tensor<!pf7>, tensor<!pf7>) -> tensor<i1>
+  // CHECK: dense<true>
+  return %2 : tensor<i1>
+}
+
+// -----
+
+!pf7 = !field.pf<7:i32>
+
+// CHECK-LABEL: @fold_compare_eq_constants_pf_neq
+func.func @fold_compare_eq_constants_pf_neq() -> tensor<i1> {
+  %0 = "stablehlo.constant"() <{value = dense<3> : tensor<i32>}> : () -> tensor<!pf7>
+  %1 = "stablehlo.constant"() <{value = dense<5> : tensor<i32>}> : () -> tensor<!pf7>
+  %2 = stablehlo.compare EQ, %0, %1 : (tensor<!pf7>, tensor<!pf7>) -> tensor<i1>
+  // CHECK: dense<false>
+  return %2 : tensor<i1>
+}
+
+// -----
+
+!pf7 = !field.pf<7:i32>
+
+// CHECK-LABEL: @fold_bitcast_convert_constant_pf
+func.func @fold_bitcast_convert_constant_pf() -> tensor<!pf7> {
+  %0 = "stablehlo.constant"() <{value = dense<3> : tensor<i32>}> : () -> tensor<i32>
+  %1 = stablehlo.bitcast_convert %0 : (tensor<i32>) -> tensor<!pf7>
+  // CHECK: stablehlo.constant
+  // CHECK-SAME: dense<3>
+  // CHECK-NOT: stablehlo.bitcast_convert
+  return %1 : tensor<!pf7>
+}
+
+// -----
+
+!pf7 = !field.pf<7:i32>
+
+// CHECK-LABEL: @fold_select_const_pred_true_pf
+func.func @fold_select_const_pred_true_pf() -> tensor<!pf7> {
+  %t = "stablehlo.constant"() <{value = dense<5> : tensor<i32>}> : () -> tensor<!pf7>
+  %f = "stablehlo.constant"() <{value = dense<3> : tensor<i32>}> : () -> tensor<!pf7>
+  %p = "stablehlo.constant"() <{value = dense<true> : tensor<i1>}> : () -> tensor<i1>
+  %r = stablehlo.select %p, %t, %f : tensor<i1>, tensor<!pf7>
+  // CHECK: dense<5>
+  return %r : tensor<!pf7>
+}
+
+// -----
+
+!pf7 = !field.pf<7:i32>
+
+// CHECK-LABEL: @fold_safe_inverse_pattern_constant_pf
+func.func @fold_safe_inverse_pattern_constant_pf() -> tensor<!pf7> {
+  // inv(3) mod 7 = 5 (since 3 * 5 = 15 = 2*7 + 1).
+  // Reproduce the runtime safe-inverse guard on a compile-time-constant
+  // input: the entire compare/select/divide/select chain should collapse.
+  %x_i = "stablehlo.constant"() <{value = dense<3> : tensor<i32>}> : () -> tensor<i32>
+  %x = stablehlo.bitcast_convert %x_i : (tensor<i32>) -> tensor<!pf7>
+  %zero_i = "stablehlo.constant"() <{value = dense<0> : tensor<i32>}> : () -> tensor<i32>
+  %zero = stablehlo.bitcast_convert %zero_i : (tensor<i32>) -> tensor<!pf7>
+  %one_i = "stablehlo.constant"() <{value = dense<1> : tensor<i32>}> : () -> tensor<i32>
+  %one = stablehlo.bitcast_convert %one_i : (tensor<i32>) -> tensor<!pf7>
+  %is_zero = stablehlo.compare EQ, %x, %zero : (tensor<!pf7>, tensor<!pf7>) -> tensor<i1>
+  %safe_x = stablehlo.select %is_zero, %one, %x : tensor<i1>, tensor<!pf7>
+  %inv = stablehlo.divide %one, %safe_x : tensor<!pf7>
+  %r = stablehlo.select %is_zero, %zero, %inv : tensor<i1>, tensor<!pf7>
+  // CHECK: dense<5>
+  // CHECK-NOT: stablehlo.divide
+  // CHECK-NOT: stablehlo.select
+  // CHECK-NOT: stablehlo.compare
+  // CHECK-NOT: stablehlo.bitcast_convert
+  return %r : tensor<!pf7>
+}
+
+// -----
+
+//===----------------------------------------------------------------------===//
+// Non-constant idempotency (round-trip safety)
+//===----------------------------------------------------------------------===//
+//
+// `stablehlo-canonicalize` lifts to prime_ir then lowers back. For
+// non-constant operands no fold fires; the back-conversion must restore
+// stablehlo IR with no stray field.cmp / field.bitcast / arith.select.
+
+!pf7 = !field.pf<7:i32>
+
+// CHECK-LABEL: @roundtrip_compare_eq_nonconst_pf
+func.func @roundtrip_compare_eq_nonconst_pf(%a: tensor<!pf7>, %b: tensor<!pf7>) -> tensor<i1> {
+  %0 = stablehlo.compare EQ, %a, %b : (tensor<!pf7>, tensor<!pf7>) -> tensor<i1>
+  // CHECK: stablehlo.compare  EQ
+  // CHECK-NOT: field.cmp
+  return %0 : tensor<i1>
+}
+
+// -----
+
+!pf7 = !field.pf<7:i32>
+
+// CHECK-LABEL: @roundtrip_bitcast_convert_nonconst_pf
+func.func @roundtrip_bitcast_convert_nonconst_pf(%a: tensor<i32>) -> tensor<!pf7> {
+  %0 = stablehlo.bitcast_convert %a : (tensor<i32>) -> tensor<!pf7>
+  // CHECK: stablehlo.bitcast_convert
+  // CHECK-NOT: field.bitcast
+  return %0 : tensor<!pf7>
+}
+
+// -----
+
+!pf7 = !field.pf<7:i32>
+
+// CHECK-LABEL: @roundtrip_select_nonconst_pf
+func.func @roundtrip_select_nonconst_pf(%p: tensor<i1>, %t: tensor<!pf7>, %f: tensor<!pf7>) -> tensor<!pf7> {
+  %0 = stablehlo.select %p, %t, %f : tensor<i1>, tensor<!pf7>
+  // CHECK: stablehlo.select
+  // CHECK-NOT: arith.select
+  return %0 : tensor<!pf7>
+}

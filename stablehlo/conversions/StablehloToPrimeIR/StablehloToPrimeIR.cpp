@@ -15,6 +15,7 @@ limitations under the License.
 
 #include "stablehlo/conversions/StablehloToPrimeIR/StablehloToPrimeIR.h"
 
+#include "mlir/Dialect/Arith/IR/Arith.h"
 #include "mlir/IR/PatternMatch.h"
 
 #include "prime_ir/Dialect/EllipticCurve/IR/EllipticCurveOps.h"
@@ -119,6 +120,83 @@ struct ConvertFieldNeg : public OpRewritePattern<NegOp> {
   }
 };
 
+/// stablehlo.select (i1, field, field) → arith.select
+///
+/// Reuses upstream `arith::SelectOp::fold` — when the predicate is a splat
+/// constant, the fold returns one of the operands without caring about the
+/// operand element type. Avoids introducing a `field.select` op.
+struct ConvertFieldSelect : public OpRewritePattern<SelectOp> {
+  using OpRewritePattern::OpRewritePattern;
+
+  LogicalResult matchAndRewrite(SelectOp op,
+                                PatternRewriter &rewriter) const override {
+    if (!hasFieldElementType(op.getOnTrue()))
+      return failure();
+    rewriter.replaceOpWithNewOp<arith::SelectOp>(
+        op, op.getPred(), op.getOnTrue(), op.getOnFalse());
+    return success();
+  }
+};
+
+/// stablehlo.bitcast_convert (integer → prime field) → field.bitcast
+///
+/// Only the integer-to-PF direction is lifted today — it's the direction
+/// downstream lowerings use to materialise Mont-encoded field constants
+/// from `stablehlo.constant` of the storage integer. The reverse
+/// (PF → integer) and the extension-field bitcasts (EF ↔ PF tensor
+/// reinterpret) take different shapes and aren't exercised by the current
+/// lift consumers, so we keep them on the stablehlo side instead of
+/// risking a malformed `field.bitcast` / `field.constant<!ef>`.
+///
+/// Fast path: when the input is a `stablehlo.constant`, emit
+/// `field.constant` directly instead of going through `field.bitcast`.
+/// `field.bitcast::fold` only handles type-identity and double-cast
+/// cancellation, so without this shortcut the integer-constant + bitcast
+/// pair would survive the round-trip un-folded, blocking constant
+/// propagation downstream (e.g. into `field.cmp` and `field.inverse`).
+struct ConvertFieldBitcastConvert : public OpRewritePattern<BitcastConvertOp> {
+  using OpRewritePattern::OpRewritePattern;
+
+  LogicalResult matchAndRewrite(BitcastConvertOp op,
+                                PatternRewriter &rewriter) const override {
+    if (!isa<IntegerType>(getElementTypeOrSelf(op.getOperand().getType())))
+      return failure();
+    if (!isa<PrimeFieldType>(getElementTypeOrSelf(op.getResult().getType())))
+      return failure();
+    if (auto inputConst = op.getOperand().getDefiningOp<ConstantOp>()) {
+      rewriter.replaceOpWithNewOp<prime_ir::field::ConstantOp>(
+          op, op.getType(), inputConst.getValue());
+      return success();
+    }
+    rewriter.replaceOpWithNewOp<prime_ir::field::BitcastOp>(op, op.getType(),
+                                                            op.getOperand());
+    return success();
+  }
+};
+
+/// stablehlo.compare EQ (field) → field.cmp eq
+///
+/// Only the EQ predicate is lifted today — it's the predicate emitted by
+/// the runtime safe-inverse pattern's zero guard
+/// (`compare EQ → select → divide → select`) and is sufficient to unblock
+/// prime_ir's constant folding of that chain. Other predicates
+/// (NE/ULT/ULE/UGT/UGE — `field.cmp` supports all of them) can be lifted in
+/// a follow-up if a consumer needs them.
+struct ConvertFieldCompare : public OpRewritePattern<CompareOp> {
+  using OpRewritePattern::OpRewritePattern;
+
+  LogicalResult matchAndRewrite(CompareOp op,
+                                PatternRewriter &rewriter) const override {
+    if (!hasFieldElementType(op.getLhs()))
+      return failure();
+    if (op.getComparisonDirection() != ComparisonDirection::EQ)
+      return failure();
+    rewriter.replaceOpWithNewOp<prime_ir::field::CmpOp>(
+        op, op.getType(), arith::CmpIPredicate::eq, op.getLhs(), op.getRhs());
+    return success();
+  }
+};
+
 /// stablehlo.constant (field) → field.constant
 struct ConvertFieldConstant : public OpRewritePattern<ConstantOp> {
   using OpRewritePattern::OpRewritePattern;
@@ -213,8 +291,10 @@ struct ConvertECScalarMul : public OpRewritePattern<MulOp> {
 void populateStablehloToPrimeIRPatterns(RewritePatternSet &patterns) {
   MLIRContext *ctx = patterns.getContext();
   // Field patterns (default benefit = 1)
-  patterns.add<ConvertFieldAdd, ConvertFieldSub, ConvertFieldMul,
-               ConvertFieldDiv, ConvertFieldNeg, ConvertFieldConstant>(ctx);
+  patterns
+      .add<ConvertFieldAdd, ConvertFieldSub, ConvertFieldMul, ConvertFieldDiv,
+           ConvertFieldNeg, ConvertFieldCompare, ConvertFieldBitcastConvert,
+           ConvertFieldSelect, ConvertFieldConstant>(ctx);
   // EC patterns (lower benefit = 0)
   patterns.add<ConvertECAdd, ConvertECSub, ConvertECNeg, ConvertECScalarMul>(
       ctx);
