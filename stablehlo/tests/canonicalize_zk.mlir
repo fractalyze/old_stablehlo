@@ -347,3 +347,22 @@ func.func @roundtrip_select_nonconst_pf(%p: tensor<i1>, %t: tensor<!pf7>, %f: te
   // CHECK-NOT: arith.select
   return %0 : tensor<!pf7>
 }
+
+// -----
+
+!pf7 = !field.pf<7:i32>
+
+// Scalar predicate with tensor arms is the shape JAX produces for
+// `jnp.where(scalar_bool, vec, vec)`. `stablehlo.select` permits the
+// implicit broadcast, but `arith.select` rejects a rank-0 cond with rank-N
+// arms — the lift must splat the predicate to the arm shape, otherwise the
+// MLIR verifier fails ("condition is signless i1 or has matching shape").
+// The back-conversion peels that splat off so the round-trip is exact.
+// CHECK-LABEL: @roundtrip_select_nonconst_scalar_pred_vec_pf
+func.func @roundtrip_select_nonconst_scalar_pred_vec_pf(%p: tensor<i1>, %t: tensor<2x!pf7>, %f: tensor<2x!pf7>) -> tensor<2x!pf7> {
+  %0 = stablehlo.select %p, %t, %f : tensor<i1>, tensor<2x!pf7>
+  // CHECK: stablehlo.select {{.*}} : tensor<i1>
+  // CHECK-NOT: arith.select
+  // CHECK-NOT: broadcast_in_dim
+  return %0 : tensor<2x!pf7>
+}

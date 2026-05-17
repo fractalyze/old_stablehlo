@@ -125,6 +125,12 @@ struct ConvertFieldNeg : public OpRewritePattern<NegOp> {
 /// Reuses upstream `arith::SelectOp::fold` — when the predicate is a splat
 /// constant, the fold returns one of the operands without caring about the
 /// operand element type. Avoids introducing a `field.select` op.
+///
+/// `stablehlo.select` permits a rank-0 predicate to broadcast against tensor
+/// arms; `arith.select` requires the predicate's shape to match the result.
+/// When the source predicate is scalar (the common `jnp.where(scalar_bool,
+/// vec, vec)` shape), splat it via `stablehlo.broadcast_in_dim` so the
+/// rewritten `arith.select` verifies.
 struct ConvertFieldSelect : public OpRewritePattern<SelectOp> {
   using OpRewritePattern::OpRewritePattern;
 
@@ -132,8 +138,17 @@ struct ConvertFieldSelect : public OpRewritePattern<SelectOp> {
                                 PatternRewriter &rewriter) const override {
     if (!hasFieldElementType(op.getOnTrue()))
       return failure();
-    rewriter.replaceOpWithNewOp<arith::SelectOp>(
-        op, op.getPred(), op.getOnTrue(), op.getOnFalse());
+    Value pred = op.getPred();
+    auto predTy = cast<RankedTensorType>(pred.getType());
+    auto armTy = cast<RankedTensorType>(op.getOnTrue().getType());
+    if (predTy.getShape() != armTy.getShape()) {
+      auto splatTy =
+          RankedTensorType::get(armTy.getShape(), predTy.getElementType());
+      pred = rewriter.create<BroadcastInDimOp>(
+          op.getLoc(), splatTy, pred, rewriter.getDenseI64ArrayAttr({}));
+    }
+    rewriter.replaceOpWithNewOp<arith::SelectOp>(op, pred, op.getOnTrue(),
+                                                 op.getOnFalse());
     return success();
   }
 };

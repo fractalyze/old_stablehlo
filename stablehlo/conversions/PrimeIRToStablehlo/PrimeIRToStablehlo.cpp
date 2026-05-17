@@ -39,6 +39,12 @@ namespace {
 /// constant-predicate fold. Only matches arith.select with field-typed
 /// operands so hand-written `arith.select` on integer/float types
 /// (potentially produced by upstream lowerings) is left intact.
+///
+/// When the condition was splatted from a rank-0 pred by the forward
+/// pattern (to satisfy `arith.select`'s shape constraint), peel the
+/// `stablehlo.broadcast_in_dim` off — `stablehlo.select` accepts a rank-0
+/// predicate directly, so this restores an exact round-trip for the
+/// `jnp.where(scalar_bool, vec, vec)` shape.
 struct ConvertFieldArithSelectBack : public OpRewritePattern<arith::SelectOp> {
   using OpRewritePattern::OpRewritePattern;
 
@@ -47,9 +53,13 @@ struct ConvertFieldArithSelectBack : public OpRewritePattern<arith::SelectOp> {
     if (!isa<prime_ir::field::FieldTypeInterface>(
             getElementTypeOrSelf(op.getTrueValue().getType())))
       return failure();
-    rewriter.replaceOpWithNewOp<SelectOp>(op, op.getType(), op.getCondition(),
-                                          op.getTrueValue(),
-                                          op.getFalseValue());
+    Value cond = op.getCondition();
+    if (auto bcast = cond.getDefiningOp<BroadcastInDimOp>()) {
+      if (cast<RankedTensorType>(bcast.getOperand().getType()).getRank() == 0)
+        cond = bcast.getOperand();
+    }
+    rewriter.replaceOpWithNewOp<SelectOp>(
+        op, op.getType(), cond, op.getTrueValue(), op.getFalseValue());
     return success();
   }
 };
