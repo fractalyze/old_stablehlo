@@ -1,0 +1,82 @@
+name: "Upstream port"
+description: |
+  Port a feature or component from upstream StableHLO (openxla/stablehlo) into
+  this fork. Seeds the umbrella issue so a porter agent or human can fetch the
+  reference source, apply porting markers, and track multi-PR rollout.
+title: "feat(<area>): port <feature>"
+labels: ["area:port"]
+type: Feature
+body:
+  - type: textarea
+    id: feature
+    attributes:
+      label: Feature to port
+      description: |
+        What capability are we bringing over, at the feature level? Name the
+        upstream op / pass / verifier / interpreter rule — not an exhaustive
+        file list. The porter agent resolves the actual files from this.
+      placeholder: "e.g. the gather op + its verifier and interpreter rule"
+    validations:
+      required: true
+
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Why we need it
+      description: |
+        What does this unlock for the crypto extensions or for downstream
+        (zkx / JAX fork), or what does it block today? This justifies the port
+        and scopes how faithful it must be.
+    validations:
+      required: true
+
+  - type: input
+    id: upstream_sha
+    attributes:
+      label: Upstream reference SHA
+      description: |
+        Commit SHA of the openxla/stablehlo tree the port is taken from. Pins
+        the exact reference so a later re-sync knows what it's moving from.
+        Full or short.
+      placeholder: e.g. 1a2b3c4d
+    validations:
+      required: true
+
+  - type: textarea
+    id: plan
+    attributes:
+      label: Plan (if multi-PR)
+      description: |
+        Checkbox task list, one row per planned PR. Leave the default if you
+        haven't broken it down yet.
+      value: |
+        - [ ] PR1: …
+        - [ ] PR2: …
+
+  - type: input
+    id: parent
+    attributes:
+      label: Parent issue
+      description: |
+        Issue number or full URL of the tracking / parent issue this
+        work belongs to, if any. Same-repo form: `#1234`. Cross-repo
+        form: `https://github.com/<owner>/<repo>/issues/1234`. The
+        /workflow:create-issue skill registers the sub-issue link
+        automatically when filed via the CLI.
+      placeholder: "#1234 or https://github.com/<owner>/<repo>/issues/1234"
+
+  - type: input
+    id: milestone
+    attributes:
+      label: Milestone (if multi-PR)
+      description: "Convention — `<area>: <feature> port`."
+      placeholder: "op: gather port"
+
+  - type: textarea
+    id: knowledge
+    attributes:
+      label: Relevant knowledge
+      description: |
+        Wiki links / excerpts from prior ports of adjacent components that
+        should inform this one. Personal memos in sanitized excerpt form —
+        strip home paths and session IDs.
