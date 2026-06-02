@@ -2873,4 +2873,18 @@ LogicalResult verifyDotGeneralOp(std::optional<Location> location, Value lhs,
   return success();
 }
 
+LogicalResult verifyCompositeOp(std::optional<Location> loc, Operation *op,
+                                StringRef name, FlatSymbolRefAttr decomposition,
+                                SymbolTableCollection &symbolTable) {
+  if (name.empty())
+    return emitOptionalError(loc, "composite name must not be empty");
+  // The decomposition must reference an existing symbol. Signature/type
+  // matching is enforced by the frontend that builds the composite; we skip it
+  // here to avoid a Func-dialect dependency on this core type-inference target.
+  if (!symbolTable.lookupNearestSymbolFrom(op, decomposition))
+    return emitOptionalError(loc, "'", decomposition.getValue(),
+                             "' does not reference a valid symbol");
+  return success();
+}
+
 } // namespace mlir::hlo

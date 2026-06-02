@@ -27,6 +27,7 @@ limitations under the License.
 #include "mlir/IR/Location.h"
 #include "mlir/IR/MLIRContext.h"
 #include "mlir/IR/Region.h"
+#include "mlir/IR/SymbolTable.h"
 #include "mlir/IR/Types.h"
 #include "mlir/IR/Value.h"
 #include "mlir/IR/ValueRange.h"
@@ -353,6 +354,10 @@ LogicalResult verifyDotGeneralOp(std::optional<Location> location, Value lhs,
                                  ArrayRef<int64_t> lhsContractingDimensions,
                                  ArrayRef<int64_t> rhsContractingDimensions,
                                  Value result);
+
+LogicalResult verifyCompositeOp(std::optional<Location> location, Operation *op,
+                                StringRef name, FlatSymbolRefAttr decomposition,
+                                SymbolTableCollection &symbolTable);
 
 } // namespace mlir::hlo
 
