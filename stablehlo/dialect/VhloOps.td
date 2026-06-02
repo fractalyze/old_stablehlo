@@ -173,6 +173,17 @@ def VHLO_ComplexOpV1 : VHLO_Op<"complex_v1", "0.0.1", "current"> {
   let results = (outs VHLO_AnyType:$result);
 }
 
+def VHLO_CompositeOpV1 : VHLO_Op<"composite_v1", "0.0.1", "current"> {
+  let arguments = (ins
+    Variadic<VHLO_AnyType>:$inputs,
+    VHLO_AnyAttr:$name,
+    VHLO_AnyAttr:$composite_attributes,
+    VHLO_AnyAttr:$decomposition,
+    VHLO_AnyAttr:$version
+  );
+  let results = (outs Variadic<VHLO_AnyType>);
+}
+
 def VHLO_ConcatenateOpV1 : VHLO_Op<"concatenate_v1", "0.0.1", "current"> {
   let arguments = (ins
     Variadic<VHLO_AnyType>:$inputs,

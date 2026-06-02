@@ -2195,29 +2195,10 @@ def StableHLO_CompositeOp : StableHLO_Op<"composite", [DeclareOpInterfaceMethods
     FlatSymbolRefAttr:$decomposition,
     DefaultValuedOptionalAttr<I32Attr, "0">:$version
   );
-  let regions = (region VariadicRegion<AnyRegion>:$composite_regions);
   let results = (outs Variadic<HLO_CustomCallValue>);
 
-  let builders = [
-    OpBuilder<(ins
-      "::mlir::TypeRange":$resultTypes, "::mlir::ValueRange":$inputs,
-      "::mlir::ArrayRef<::mlir::NamedAttribute>":$attributes
-    ), [{
-      build($_builder, $_state, resultTypes, inputs, attributes,
-            /*regionsCount=*/0);
-    }]>,
-    OpBuilder<(ins
-      "::mlir::TypeRange":$resultTypes, "::mlir::ValueRange":$inputs,
-      "::mlir::StringRef":$name, "::mlir::DictionaryAttr":$attributes,
-      "::mlir::StringRef":$decomposition, CArg<"uint32_t", "0">:$version
-    ), [{
-      build($_builder, $_state, resultTypes, inputs, name, attributes,
-            decomposition, version, /*regionsCount=*/0);
-    }]>
-  ];
-
   let assemblyFormat = [{
-    $name operands (` ` `(` $composite_regions^ `)`)? attr-dict
+    $name operands attr-dict
     `:` functional-type(operands, results)
   }];
 }

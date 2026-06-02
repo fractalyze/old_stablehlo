@@ -73,8 +73,7 @@ MAP_STABLEHLO_TO_VHLO(ClzOp, V1)
 // TODO(chokobole): Uncomment this. Dependency: CollectivePermuteOpV1
 // MAP_STABLEHLO_TO_VHLO(CollectivePermuteOp, V1)
 MAP_STABLEHLO_TO_VHLO(CompareOp, V1)
-// TODO(chokobole): Uncomment this. Dependency: CompositeOpV1
-// MAP_STABLEHLO_TO_VHLO(CompositeOp, V1)
+MAP_STABLEHLO_TO_VHLO(CompositeOp, V1)
 MAP_STABLEHLO_TO_VHLO(ConcatenateOp, V1)
 MAP_STABLEHLO_TO_VHLO(ConstantOp, V1)
 MAP_STABLEHLO_TO_VHLO(ConvertOp, V1)
