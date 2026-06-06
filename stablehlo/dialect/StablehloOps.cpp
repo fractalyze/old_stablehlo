@@ -204,6 +204,12 @@ LogicalResult AddOp::inferReturnTypeComponents(
   return success();
 }
 
+LogicalResult
+CompositeOp::verifySymbolUses(SymbolTableCollection &symbolTable) {
+  return hlo::verifyCompositeOp(getLoc(), getOperation(), getName(),
+                                getDecompositionAttr(), symbolTable);
+}
+
 LogicalResult AddOp::verify() {
   return hlo::verifyAddOp(getLoc(), getOperation(), getLhs().getType(),
                           getRhs().getType(), getResult().getType());

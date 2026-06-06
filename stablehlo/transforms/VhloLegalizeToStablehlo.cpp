@@ -409,7 +409,13 @@ SpecialResult convertSpecial(const OpConversionPattern<VhloOpTy> &pattern,
   // TODO(chokobole): Implement this. Dependency: AllGatherOpV2, AllReduceOpV2,
   // AllToAllOpV2, CollectivePermuteOpV1, ReduceScatterOpV1,
   // CollectiveBroadcastOpV1
-  // TODO(chokobole): Implement this. Dependency: CompositeOpV1
+  if constexpr (std::is_same<VhloOpTy, vhlo::CompositeOpV1>::value) {
+    if (vhloName == "decomposition") {
+      stablehloAttr = convertSymbol(vhloAttr, pattern.getTypeConverter());
+      if (!stablehloAttr)
+        return specialFailure();
+    }
+  }
   if constexpr (std::is_same<VhloOpTy, vhlo::CustomCallOpV1>::value) {
     if (vhloName == "called_computations") {
       stablehloAttr = convertCustomCallCalledComputations(
@@ -566,7 +572,12 @@ LogicalResult removeDefaults(const OpConversionPattern<VhloOpTy> &pattern,
   // TODO(chokobole): Implement this. Dependency: AllGatherOpV2, AllReduceOpV2,
   // TODO(chokobole): Implement this. Dependency: AllToAllOpV2,
   //   CollectivePermuteOpV1, CollectiveBroadcastOpV1, ChannelHandleAttr
-  // TODO(chokobole): Implement this. Dependency: CompositeOpV1
+  if constexpr (std::is_same<VhloOpTy, vhlo::CompositeOpV1>::value) {
+    if (isEmptyDictionary(vhloOp.getCompositeAttributesAttr()))
+      eraseAttrs(vhloAttrs, "composite_attributes");
+    if (isInteger(vhloOp.getVersionAttr(), 0))
+      eraseAttrs(vhloAttrs, "version");
+  }
   if constexpr (std::is_same<VhloOpTy, vhlo::CustomCallOpV1>::value) {
     if (isBoolean(vhloOp.getHasSideEffectAttr(), false))
       eraseAttrs(vhloAttrs, "has_side_effect");

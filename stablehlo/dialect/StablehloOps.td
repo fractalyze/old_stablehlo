@@ -2176,4 +2176,31 @@ def StableHLO_MsmOp: StableHLO_Op<"msm",
   }];
 }
 
+def StableHLO_CompositeOp : StableHLO_Op<"composite", [DeclareOpInterfaceMethods<SymbolUserOpInterface>]> {
+  let summary = "Composite operation";
+  let description = [{
+    Encapsulates an operation composed of other StableHLO operations, taking
+    `inputs` and `composite_attributes` and producing `results`. The semantics
+    are implemented by the `decomposition` attribute; the op can be replaced by
+    its decomposition without changing program semantics. `version` (default 0)
+    denotes when a composite's semantics change.
+
+    See: https://github.com/openxla/stablehlo/blob/main/docs/spec.md#composite
+  }];
+
+  let arguments = (ins
+    Variadic<HLO_CustomCallValue>:$inputs,
+    StrAttr:$name,
+    DefaultValuedOptionalAttr<DictionaryAttr, "{}">:$composite_attributes,
+    FlatSymbolRefAttr:$decomposition,
+    DefaultValuedOptionalAttr<I32Attr, "0">:$version
+  );
+  let results = (outs Variadic<HLO_CustomCallValue>);
+
+  let assemblyFormat = [{
+    $name operands attr-dict
+    `:` functional-type(operands, results)
+  }];
+}
+
 #endif // STABLEHLO_DIALECT_STABLEHLO_OPS_TD
