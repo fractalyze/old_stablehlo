@@ -156,7 +156,7 @@ LogicalResult TypeExtensionsAttr::verifyEncoding(
   LogicalResult Op::inferReturnTypeComponents(                                 \
       MLIRContext *context, std::optional<Location> location,                  \
       ValueShapeRange operands, DictionaryAttr attributes,                     \
-      OpaqueProperties properties, RegionRange regions,                        \
+      PropertyRef properties, RegionRange regions,                             \
       SmallVectorImpl<ShapedTypeComponents> &inferredReturnShapes) {           \
     return inferReturnTypeComponentsFromOperands(                              \
         context, location, operands, attributes, properties, regions,          \
@@ -187,8 +187,8 @@ INFER_RETURN_TYPE_COMPONENTS_FROM_OPERANDS(XorOp)
 
 LogicalResult AddOp::inferReturnTypeComponents(
     MLIRContext *context, std::optional<Location> location,
-    ValueShapeRange operands, DictionaryAttr attributes,
-    OpaqueProperties properties, RegionRange regions,
+    ValueShapeRange operands, DictionaryAttr attributes, PropertyRef properties,
+    RegionRange regions,
     SmallVectorImpl<ShapedTypeComponents> &inferredReturnShapes) {
   SmallVector<Type> inferredReturnTypes;
   if (failed(inferReturnTypes(context, location, operands.getValues(),
@@ -281,7 +281,7 @@ void ConstantOp::build(OpBuilder & /*builder*/, OperationState &result,
 LogicalResult
 ConstantOp::inferReturnTypes(MLIRContext *, std::optional<Location> location,
                              ValueRange operands, DictionaryAttr attributes,
-                             OpaqueProperties properties, RegionRange,
+                             PropertyRef properties, RegionRange,
                              SmallVectorImpl<Type> &inferredReturnTypes) {
   ConstantOpAdaptor adaptor(operands, attributes, properties);
   return hlo::inferConstantOp(location, adaptor.getValue(),
@@ -364,7 +364,7 @@ void ConstantOp::print(::mlir::OpAsmPrinter &p) {
 
 LogicalResult CreateTokenOp::inferReturnTypes(
     MLIRContext *context, std::optional<Location> location, ValueRange operands,
-    DictionaryAttr attributes, OpaqueProperties properties, RegionRange regions,
+    DictionaryAttr attributes, PropertyRef properties, RegionRange regions,
     SmallVectorImpl<Type> &inferredReturnTypes) {
   return hlo::inferCreateTokenOp(getStablehloDialect(context), location,
                                  inferredReturnTypes);
@@ -571,7 +571,7 @@ bool CustomCallOp::hasEmptyBackendConfig() {
 
 LogicalResult GetDimensionSizeOp::inferReturnTypeComponents(
     MLIRContext *, std::optional<Location> location, ValueShapeRange operands,
-    DictionaryAttr attributes, OpaqueProperties properties, RegionRange regions,
+    DictionaryAttr attributes, PropertyRef properties, RegionRange regions,
     SmallVectorImpl<ShapedTypeComponents> &inferredReturnShapes) {
   GetDimensionSizeOp::Adaptor adaptor(operands, attributes, properties,
                                       regions);
@@ -736,7 +736,7 @@ Speculation::Speculatability DynamicIotaOp::getSpeculatability() {
 
 LogicalResult DynamicUpdateSliceOp::inferReturnTypeComponents(
     MLIRContext *, std::optional<Location> location, ValueShapeRange operands,
-    DictionaryAttr attributes, OpaqueProperties properties, RegionRange regions,
+    DictionaryAttr attributes, PropertyRef properties, RegionRange regions,
     SmallVectorImpl<ShapedTypeComponents> &inferredReturnShapes) {
   DynamicUpdateSliceOp::Adaptor adaptor(operands, attributes, properties,
                                         regions);
@@ -752,7 +752,7 @@ LogicalResult DynamicUpdateSliceOp::inferReturnTypeComponents(
 LogicalResult
 AbsOp::inferReturnTypes(MLIRContext *, std::optional<Location> location,
                         ValueRange operands, DictionaryAttr attributes,
-                        OpaqueProperties properties, RegionRange regions,
+                        PropertyRef properties, RegionRange regions,
                         SmallVectorImpl<Type> &inferredReturnTypes) {
   AbsOp::Adaptor adaptor(operands, attributes, properties, regions);
   return hlo::inferAbsOp(location, adaptor.getOperand(), inferredReturnTypes);
@@ -820,7 +820,7 @@ Speculation::Speculatability BitcastConvertOp::getSpeculatability() {
 
 LogicalResult BroadcastOp::inferReturnTypeComponents(
     MLIRContext *, std::optional<Location> location, ValueShapeRange operands,
-    DictionaryAttr attributes, OpaqueProperties properties, RegionRange regions,
+    DictionaryAttr attributes, PropertyRef properties, RegionRange regions,
     SmallVectorImpl<ShapedTypeComponents> &inferredReturnShapes) {
   BroadcastOp::Adaptor adaptor(operands, attributes, properties, regions);
   return hlo::inferBroadcastOp(location, adaptor.getOperand(),
@@ -986,7 +986,7 @@ Speculation::Speculatability DynamicBroadcastInDimOp::getSpeculatability() {
 
 LogicalResult ClampOp::inferReturnTypeComponents(
     MLIRContext *, std::optional<Location> location, ValueShapeRange operands,
-    DictionaryAttr attributes, OpaqueProperties properties, RegionRange regions,
+    DictionaryAttr attributes, PropertyRef properties, RegionRange regions,
     SmallVectorImpl<ShapedTypeComponents> &inferredReturnShapes) {
   ClampOp::Adaptor adaptor(operands, attributes, properties, regions);
   return hlo::inferClampOp(location, adaptor.getMin(), adaptor.getOperand(),
@@ -1005,10 +1005,11 @@ ClampOp::reifyReturnTypeShapes(OpBuilder &builder, ValueRange operands,
 // ConcatenateOp
 //===----------------------------------------------------------------------===//
 
-LogicalResult ConcatenateOp::inferReturnTypes(
-    MLIRContext *, std::optional<Location> location, ValueRange operands,
-    DictionaryAttr attributes, OpaqueProperties properties, RegionRange regions,
-    SmallVectorImpl<Type> &inferredReturnTypes) {
+LogicalResult
+ConcatenateOp::inferReturnTypes(MLIRContext *, std::optional<Location> location,
+                                ValueRange operands, DictionaryAttr attributes,
+                                PropertyRef properties, RegionRange regions,
+                                SmallVectorImpl<Type> &inferredReturnTypes) {
   ConcatenateOp::Adaptor adaptor(operands, attributes, properties, regions);
   return hlo::inferConcatenateOp(location, adaptor.getInputs().getTypes(),
                                  adaptor.getDimension(), inferredReturnTypes);
@@ -1105,7 +1106,7 @@ LogicalResult DynamicReshapeOp::reifyReturnTypeShapes(
 
 LogicalResult DynamicSliceOp::inferReturnTypeComponents(
     MLIRContext *, std::optional<Location> location, ValueShapeRange operands,
-    DictionaryAttr attributes, OpaqueProperties properties, RegionRange regions,
+    DictionaryAttr attributes, PropertyRef properties, RegionRange regions,
     SmallVectorImpl<ShapedTypeComponents> &inferredReturnShapes) {
   DynamicSliceOp::Adaptor adaptor(operands, attributes, properties, regions);
   return hlo::inferDynamicSliceOp(location, adaptor.getOperand().getType(),
@@ -1179,7 +1180,7 @@ Speculation::Speculatability RealDynamicSliceOp::getSpeculatability() {
 
 LogicalResult MapOp::inferReturnTypeComponents(
     MLIRContext *, std::optional<Location> location, ValueShapeRange operands,
-    DictionaryAttr attributes, OpaqueProperties properties, RegionRange regions,
+    DictionaryAttr attributes, PropertyRef properties, RegionRange regions,
     SmallVectorImpl<ShapedTypeComponents> &inferredReturnShapes) {
   MapOp::Adaptor adaptor(operands, attributes, properties, regions);
   return hlo::inferMapOp(location, adaptor.getInputs(), adaptor.getDimensions(),
@@ -1223,7 +1224,7 @@ ParseResult ReduceOp::parse(OpAsmParser &parser, OperationState &result) {
 
 LogicalResult ReduceOp::inferReturnTypeComponents(
     MLIRContext *, std::optional<Location> location, ValueShapeRange operands,
-    DictionaryAttr attributes, OpaqueProperties properties, RegionRange regions,
+    DictionaryAttr attributes, PropertyRef properties, RegionRange regions,
     SmallVectorImpl<ShapedTypeComponents> &inferredReturnShapes) {
   ReduceOp::Adaptor adaptor(operands, attributes, properties, regions);
   return hlo::inferReduceOp(location, adaptor.getInputs().getTypes(),
@@ -1244,8 +1245,8 @@ void ReduceOp::build(OpBuilder &, OperationState &odsState, ValueRange inputs,
   Attribute encoding;
   ReduceOp::Adaptor adaptor(
       odsState.operands,
-      odsState.attributes.getDictionary(odsState.getContext()), {},
-      odsState.regions);
+      odsState.attributes.getDictionary(odsState.getContext()),
+      ::mlir::PropertyRef{}, odsState.regions);
 
   auto inputArgTensorTypes =
       llvm::map_to_vector(adaptor.getInputs().getTypes(),
@@ -1316,7 +1317,7 @@ ReduceOp::reifyReturnTypeShapes(OpBuilder &builder, ValueRange operands,
 //===----------------------------------------------------------------------===//
 LogicalResult OptimizationBarrierOp::inferReturnTypes(
     MLIRContext *, std::optional<Location> location, ValueRange operands,
-    DictionaryAttr attributes, OpaqueProperties properties, RegionRange,
+    DictionaryAttr attributes, PropertyRef properties, RegionRange,
     SmallVectorImpl<Type> &inferredReturnTypes) {
   OptimizationBarrierOp::Adaptor adaptor(operands, attributes, properties);
   return hlo::inferOptimizationBarrierOp(location, adaptor.getOperand(),
@@ -1329,7 +1330,7 @@ LogicalResult OptimizationBarrierOp::inferReturnTypes(
 
 LogicalResult ReduceWindowOp::inferReturnTypeComponents(
     MLIRContext *, std::optional<Location> location, ValueShapeRange operands,
-    DictionaryAttr attributes, OpaqueProperties properties, RegionRange regions,
+    DictionaryAttr attributes, PropertyRef properties, RegionRange regions,
     SmallVectorImpl<ShapedTypeComponents> &inferredReturnShapes) {
   ReduceWindowOp::Adaptor adaptor(operands, attributes, properties, regions);
   return hlo::inferReduceWindowOp(
@@ -1418,7 +1419,7 @@ LogicalResult BitReverseOp::verify() {
 LogicalResult
 BitReverseOp::inferReturnTypes(MLIRContext *, std::optional<Location> location,
                                ValueRange operands, DictionaryAttr attributes,
-                               OpaqueProperties properties, RegionRange regions,
+                               PropertyRef properties, RegionRange regions,
                                SmallVectorImpl<Type> &inferredReturnTypes) {
   BitReverseOp::Adaptor adaptor(operands, attributes, properties, regions);
   return hlo::inferBitReverseOp(location, adaptor.getOperand().getType(),
@@ -1443,7 +1444,7 @@ LogicalResult ReverseOp::verify() {
 LogicalResult
 ReverseOp::inferReturnTypes(MLIRContext *, std::optional<Location> location,
                             ValueRange operands, DictionaryAttr attributes,
-                            OpaqueProperties properties, RegionRange regions,
+                            PropertyRef properties, RegionRange regions,
                             SmallVectorImpl<Type> &inferredReturnTypes) {
   ReverseOp::Adaptor adaptor(operands, attributes, properties, regions);
   return hlo::inferReverseOp(location, adaptor.getOperand().getType(),
@@ -1463,7 +1464,7 @@ ReverseOp::reifyReturnTypeShapes(OpBuilder &builder, ValueRange operands,
 
 LogicalResult SelectOp::inferReturnTypeComponents(
     MLIRContext *, std::optional<Location> location, ValueShapeRange operands,
-    DictionaryAttr attributes, OpaqueProperties properties, RegionRange,
+    DictionaryAttr attributes, PropertyRef properties, RegionRange,
     SmallVectorImpl<ShapedTypeComponents> &inferredReturnShapes) {
   SelectOp::Adaptor op(operands, attributes);
   return hlo::inferSelectOp(location, op.getPred(), op.getOnTrue(),
@@ -1484,8 +1485,8 @@ SelectOp::reifyReturnTypeShapes(OpBuilder &builder, ValueRange operands,
 
 LogicalResult SetDimensionSizeOp::inferReturnTypeComponents(
     MLIRContext *context, std::optional<Location> location,
-    ValueShapeRange operands, DictionaryAttr attributes,
-    OpaqueProperties properties, RegionRange regions,
+    ValueShapeRange operands, DictionaryAttr attributes, PropertyRef properties,
+    RegionRange regions,
     SmallVectorImpl<ShapedTypeComponents> &inferredReturnShapes) {
   SetDimensionSizeOp::Adaptor adaptor(operands, attributes, properties,
                                       regions);
@@ -1522,7 +1523,7 @@ Speculation::Speculatability SetDimensionSizeOp::getSpeculatability() {
 LogicalResult
 PadOp::inferReturnTypes(MLIRContext *, std::optional<Location> location,
                         ValueRange operands, DictionaryAttr attributes,
-                        OpaqueProperties properties, RegionRange regions,
+                        PropertyRef properties, RegionRange regions,
                         SmallVectorImpl<Type> &inferredReturnTypes) {
   PadOp::Adaptor adaptor(operands, attributes, properties, regions);
   return hlo::inferPadOp(location, adaptor.getOperand().getType(),
@@ -1644,7 +1645,7 @@ Speculation::Speculatability ReshapeOp::getSpeculatability() {
 LogicalResult
 IfOp::inferReturnTypes(MLIRContext *, std::optional<Location> location,
                        ValueRange operands, DictionaryAttr attributes,
-                       OpaqueProperties properties, RegionRange regions,
+                       PropertyRef properties, RegionRange regions,
                        SmallVectorImpl<Type> &inferredReturnTypes) {
   IfOp::Adaptor adaptor(operands, attributes, properties, regions);
   return hlo::inferIfOp(location, adaptor.getPred(), adaptor.getRegions(),
@@ -1658,7 +1659,7 @@ IfOp::inferReturnTypes(MLIRContext *, std::optional<Location> location,
 LogicalResult
 CaseOp::inferReturnTypes(MLIRContext *, std::optional<Location> location,
                          ValueRange operands, DictionaryAttr attributes,
-                         OpaqueProperties properties, RegionRange regions,
+                         PropertyRef properties, RegionRange regions,
                          SmallVectorImpl<Type> &inferredReturnTypes) {
   CaseOp::Adaptor adaptor(operands, attributes, properties, regions);
   return hlo::inferCaseOp(location, adaptor.getIndex(), adaptor.getRegions(),
@@ -1671,7 +1672,7 @@ CaseOp::inferReturnTypes(MLIRContext *, std::optional<Location> location,
 
 LogicalResult SliceOp::inferReturnTypes(
     MLIRContext *context, std::optional<Location> location, ValueRange operands,
-    DictionaryAttr attributes, OpaqueProperties properties, RegionRange regions,
+    DictionaryAttr attributes, PropertyRef properties, RegionRange regions,
     SmallVectorImpl<Type> &inferredReturnTypes) {
   SliceOpAdaptor adaptor(operands, attributes, properties);
   return hlo::inferSliceOp(location, adaptor.getOperand().getType(),
@@ -1698,7 +1699,7 @@ void SortOp::build(OpBuilder &builder, OperationState &state,
 
 LogicalResult SortOp::inferReturnTypeComponents(
     MLIRContext *, std::optional<Location> location, ValueShapeRange operands,
-    DictionaryAttr attributes, OpaqueProperties properties, RegionRange regions,
+    DictionaryAttr attributes, PropertyRef properties, RegionRange regions,
     SmallVectorImpl<ShapedTypeComponents> &inferredReturnShapes) {
   SortOp::Adaptor adaptor(operands, attributes, properties, regions);
   return hlo::inferSortOp(location, adaptor.getInputs(), inferredReturnShapes);
@@ -1751,7 +1752,7 @@ LogicalResult TransposeOp::reifyReturnTypeShapes(
 LogicalResult
 TransposeOp::inferReturnTypes(MLIRContext *, std::optional<Location> loc,
                               ValueRange operands, DictionaryAttr attributes,
-                              OpaqueProperties properties, RegionRange regions,
+                              PropertyRef properties, RegionRange regions,
                               SmallVectorImpl<Type> &inferredReturnTypes) {
   TransposeOp::Adaptor adaptor(operands, attributes, properties, regions);
   return hlo::inferTransposeOp(loc, adaptor.getOperand(),
@@ -1777,7 +1778,7 @@ Speculation::Speculatability TransposeOp::getSpeculatability() {
 
 LogicalResult GetTupleElementOp::inferReturnTypes(
     MLIRContext *, std::optional<Location> location, ValueRange operands,
-    DictionaryAttr attributes, OpaqueProperties properties, RegionRange regions,
+    DictionaryAttr attributes, PropertyRef properties, RegionRange regions,
     SmallVectorImpl<Type> &inferredReturnTypes) {
   GetTupleElementOp::Adaptor adaptor(operands, attributes, properties, regions);
   return hlo::inferGetTupleElementOp(location, adaptor.getOperand(),
@@ -1790,7 +1791,7 @@ LogicalResult GetTupleElementOp::inferReturnTypes(
 
 LogicalResult TupleOp::inferReturnTypes(
     MLIRContext *context, std::optional<Location> location, ValueRange operands,
-    DictionaryAttr attributes, OpaqueProperties properties, RegionRange regions,
+    DictionaryAttr attributes, PropertyRef properties, RegionRange regions,
     SmallVectorImpl<Type> &inferredReturnTypes) {
   TupleOp::Adaptor adaptor(operands, attributes, properties, regions);
   return hlo::inferTupleOp(context, location, adaptor.getVal(),
@@ -1818,8 +1819,8 @@ LogicalResult CompareOp::verify() {
 
 LogicalResult CompareOp::inferReturnTypeComponents(
     MLIRContext *context, std::optional<Location> location,
-    ValueShapeRange operands, DictionaryAttr attributes,
-    OpaqueProperties properties, RegionRange regions,
+    ValueShapeRange operands, DictionaryAttr attributes, PropertyRef properties,
+    RegionRange regions,
     SmallVectorImpl<ShapedTypeComponents> &inferredReturnShapes) {
   CompareOp::Adaptor adaptor(operands, attributes, properties, regions);
   return hlo::inferCompareOp(context, location, adaptor.getLhs(),
@@ -1839,7 +1840,7 @@ CompareOp::reifyReturnTypeShapes(OpBuilder &builder, ValueRange operands,
 
 LogicalResult GatherOp::inferReturnTypeComponents(
     MLIRContext *, std::optional<Location> location, ValueShapeRange operands,
-    DictionaryAttr attributes, OpaqueProperties properties, RegionRange regions,
+    DictionaryAttr attributes, PropertyRef properties, RegionRange regions,
     SmallVectorImpl<ShapedTypeComponents> &inferredReturnShapes) {
   GatherOp::Adaptor adaptor(operands, attributes, properties, regions);
   return hlo::inferGatherOp(
@@ -1866,7 +1867,7 @@ GatherOp::reifyReturnTypeShapes(OpBuilder &builder, ValueRange operands,
 LogicalResult
 ScatterOp::inferReturnTypes(MLIRContext *, std::optional<Location> location,
                             ValueRange operands, DictionaryAttr attributes,
-                            OpaqueProperties properties, RegionRange regions,
+                            PropertyRef properties, RegionRange regions,
                             SmallVectorImpl<Type> &inferredReturnTypes) {
   ScatterOp::Adaptor adaptor(operands, attributes, properties, regions);
   return hlo::inferScatterOp(location, adaptor.getInputs(),
@@ -1908,7 +1909,7 @@ mlir::Speculation::Speculatability ScatterOp::getSpeculatability() {
 LogicalResult
 WhileOp::inferReturnTypes(MLIRContext *, std::optional<Location> location,
                           ValueRange operands, DictionaryAttr attributes,
-                          OpaqueProperties properties, RegionRange regions,
+                          PropertyRef properties, RegionRange regions,
                           SmallVectorImpl<Type> &inferredReturnTypes) {
   WhileOp::Adaptor adaptor(operands, attributes, properties, regions);
   return hlo::inferWhileOp(location, adaptor.getOperand(), inferredReturnTypes);
