@@ -12,6 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-LLVM_PATCHES = [
-    "@stablehlo//third_party/llvm-project:asm_parser_rewind.patch",
-]
+# asm_parser_rewind.patch moved to prime-ir's LLVM_PATCHES (applied via
+# PRIME_IR_LLVM_PATCHES); keeping a copy here double-applies it.
+LLVM_PATCHES = []
