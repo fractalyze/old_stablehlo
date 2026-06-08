@@ -21,8 +21,8 @@ prime_ir provides MLIR dialects for cryptographic computations.
 load("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 
 def repo():
-    PRIME_IR_COMMIT = "7660d6f824cdb05feb5787539783cb09591fb176"
-    PRIME_IR_SHA256 = "97fb78ed0265acb503f469cdfce8272bc0470740510a3ece0b3a87dedc0d9fc7"
+    PRIME_IR_COMMIT = "3d9a434c5882310bd7e5f9f7252d87cb7bc36e4c"
+    PRIME_IR_SHA256 = "98eba00dd5a28575a302d11ef7f2080d9bd6d464e17434f3e8c9d8056a9d44b9"
     http_archive(
         name = "prime_ir",
         sha256 = PRIME_IR_SHA256,
