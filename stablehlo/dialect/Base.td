@@ -66,7 +66,7 @@ def HLO_EC : AnyTypeOf<[EllipticCurve_AffineType,
                         "EC point type">;
 
 // Token type.
-def HLO_Token : Type<CPred<"isa<::mlir::stablehlo::TokenType>($_self)">, "token">;
+def HLO_Token : Type<CPred<"::llvm::isa<::mlir::stablehlo::TokenType>($_self)">, "token">;
 
 // Any integer tensor types
 def HLO_IntTensor : RankedTensorOf<[HLO_Int]>;
